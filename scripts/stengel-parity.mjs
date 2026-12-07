@@ -12,7 +12,10 @@ async function meet(page) {
 }
 
 async function run(browserType, naam) {
-  const browser = await browserType.launch();
+  // De Chromium van Playwright loopt achter op Chrome; die van het systeem werkt zichzelf bij.
+  const browser = await browserType.launch(
+    browserType === chromium ? { channel: 'chrome', chromiumSandbox: true } : {},
+  );
   const uit = { naam };
   // Referentie: reduced motion = volledige paden.
   let vol = [];
