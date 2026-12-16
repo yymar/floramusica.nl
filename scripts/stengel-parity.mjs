@@ -45,6 +45,8 @@ async function run(browserType, naam) {
   });
   uit.midScroll = `tip ${Math.abs(delta) <= 80 ? 'op' : 'NIET op'} ~60% viewport (afwijking ${delta}px), ${mid[2]}/${vol[2]}px getekend`;
   await page.keyboard.press('End');
+  // WebKit scrollt End geanimeerd; eerst onderaan zijn, dan pas meten.
+  await page.waitForFunction(() => scrollY >= document.documentElement.scrollHeight - innerHeight - 1);
   await page.waitForTimeout(400);
   const eind = await meet(page);
   const balk = await page.evaluate(() => {
