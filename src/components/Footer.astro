@@ -7,6 +7,7 @@
  * gegevens. Regel: lege gegevens worden weggelaten, nooit als placeholder
  * getoond; zie CONTENT-TODO.md voor wat er nog mist.
  */
+import ExterneLink from './ExterneLink.astro';
 import Tekening from './ornaments/Tekening.astro';
 import Wordmark from './Wordmark.astro';
 import { site } from '../data/site';
@@ -128,13 +129,7 @@ const bezetting: Plek[] = [
     </div>
     <p class="mt-10 text-klein text-ink-soft">
       {footer.colofon}{' '}<span aria-hidden="true">·</span>{' '}{footer.creditsLabel}{' '}
-      <a
-        href={footer.creditsUrl}
-        rel="external noopener"
-        class="text-bordeaux underline underline-offset-2 hover:text-bordeaux-deep"
-      >
-        {footer.creditsNaam}
-      </a>
+      <ExterneLink href={footer.creditsUrl}>{footer.creditsNaam}</ExterneLink>
     </p>
   </div>
 </footer>
