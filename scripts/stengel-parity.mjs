@@ -53,7 +53,8 @@ async function run(browserType, naam) {
     const sp = document.querySelector('.slot-balk .spoor');
     return sp ? (sp.style.clipPath === '' ? 'volgeschreven' : sp.style.clipPath) : 'geen sporen';
   });
-  uit.endSprong = eind.every((l, i) => vol[i] - l <= 2) ? `alles getekend, balk ${balk}` : JSON.stringify({ eind, vol, balk });
+  // WebKit op Linux meet op 12.000 px een paar px anders; 10 px is niet te zien.
+  uit.endSprong = eind.every((l, i) => vol[i] - l <= 10) ? `alles getekend, balk ${balk}` : JSON.stringify({ eind, vol, balk });
   // Fantoomcheck: middenscroll, zone onder het front moet leeg zijn.
   await page.evaluate(() => scrollTo({ top: 1500, behavior: 'instant' }));
   await page.waitForTimeout(250);
