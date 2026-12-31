@@ -1,14 +1,15 @@
-# Klein (minor en patch) komt als een gegroepeerde PR, een major komt los.
-# Mergen gaat met de hand: er draait geen CI op een PR, en mergen naar main
-# zet de site live.
+# Klein (minor en patch) komt als een gegroepeerde PR en gaat vanzelf live zodra
+# de CI groen is (.github/workflows/dependabot-automerge.yml). Een major komt los
+# en beoordelen we met de hand.
+# npm elke werkdag, de actions wekelijks: die mag de automerge niet zelf mergen.
+# Beveiligingsfixes slaan het schema en de cooldown over (repo-instelling op GitHub).
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
-      day: monday
-      time: '06:00'
+      interval: daily
+      time: '07:15'
       timezone: Europe/Amsterdam
     open-pull-requests-limit: 5
     cooldown:

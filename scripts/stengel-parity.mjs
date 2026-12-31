@@ -70,3 +70,13 @@ const res = [];
 res.push(await run(webkit, 'webkit'));
 res.push(await run(chromium, 'chromium'));
 console.log(JSON.stringify(res, null, 2));
+
+const goed = (r) =>
+  r.reducedMotion.startsWith('statisch compleet') &&
+  r.koudBovenaan === 'niets getekend' &&
+  r.midScroll.startsWith('tip op') &&
+  r.endSprong.startsWith('alles getekend');
+if (!res.every(goed)) {
+  console.error('FAALT: de stengel wordt niet goed getekend');
+  process.exitCode = 1;
+}
