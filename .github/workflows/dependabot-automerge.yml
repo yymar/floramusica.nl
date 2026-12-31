@@ -11,6 +11,7 @@ concurrency:
 
 permissions:
   actions: write
+  issues: write
   contents: write
   pull-requests: write
   checks: read
@@ -18,13 +19,15 @@ permissions:
 
 jobs:
   automerge:
-    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    # De actor erbij: wie zelf iets op de branch pusht, moet ook zelf mergen.
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - id: meta
-        uses: dependabot/fetch-metadata@v3
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
       - name: Wacht op groene checks en merge
+        id: merge
         if: >-
           steps.meta.outputs.package-ecosystem == 'npm_and_yarn' &&
           (steps.meta.outputs.update-type == 'version-update:semver-minor' ||
@@ -33,7 +36,13 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR: ${{ github.event.pull_request.html_url }}
           SHA: ${{ github.event.pull_request.head.sha }}
+          DEPS: ${{ steps.meta.outputs.updated-dependencies-json }}
         run: |
+          # update-type hierboven slaat pakketten met een onbekende sprong over.
+          if ! jq -e 'length > 0 and all(.[]; .updateType == "version-update:semver-minor" or .updateType == "version-update:semver-patch")' <<< "$DEPS" > /dev/null; then
+            echo "Niet elk pakket is zeker minor of patch: met de hand beoordelen."
+            exit 0
+          fi
           for i in $(seq 1 80); do
             sleep 30
             # Deze job zelf telt niet mee, anders wacht hij op zichzelf.
@@ -54,10 +63,34 @@ jobs:
             if jq -e 'any(.[]; .name == "check" and .conclusion == "success") and all(.[]; .status == "completed")' runs.json > /dev/null &&
                jq -e 'all(.[]; .state == "success")' statuses.json > /dev/null; then
               gh pr merge "$PR" --squash --match-head-commit "$SHA"
-              # Een merge met het GITHUB_TOKEN start deploy.yml niet vanzelf.
-              gh workflow run deploy.yml --repo "$GITHUB_REPOSITORY" --ref main
+              echo "gemerged=ja" >> "$GITHUB_OUTPUT"
               exit 0
             fi
           done
           echo "Checks niet binnen 40 minuten klaar, niet gemerged."
           exit 1
+      - name: Zet live
+        if: steps.merge.outputs.gemerged == 'ja'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # Een merge met het GITHUB_TOKEN start deploy.yml niet vanzelf.
+          sinds=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          for i in 1 2 3; do gh workflow run deploy.yml --ref main && break; sleep 20; done
+          for i in $(seq 1 12); do
+            sleep 5
+            id=$(gh run list --workflow deploy.yml --event workflow_dispatch --created ">=$sinds" --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+            [ -n "$id" ] && break
+          done
+          [ -n "$id" ] || { echo "Deploy niet gestart."; exit 1; }
+          gh run watch "$id" --exit-status > /dev/null
+      - name: Meld een mislukte deploy
+        if: failure() && steps.merge.outputs.gemerged == 'ja'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: >-
+          gh issue create --assignee "$GITHUB_REPOSITORY_OWNER"
+          --title "Update gemerged, maar niet live"
+          --body "De deploy na ${{ github.event.pull_request.html_url }} is mislukt. De site draait nog op de vorige versie."
